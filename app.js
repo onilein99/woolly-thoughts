@@ -76,7 +76,7 @@ async function uebersicht() {
     location.hash = zielNach(a, neu);
   });
   app.replaceChildren(
-    el('header', { class: 'kopf' }, el('h1', {}, 'Maschenwerk')),
+    el('header', { class: 'kopf' }, el('h1', {}, 'Woolly Thoughts')),
     el('main', {},
       el('div', { class: 'kacheln' },
         kachel('PDF hochladen', 'Die App sucht die Diagramme heraus und macht sie zum Abhaken bereit.', { class: 'gross', onclick: () => pdf.click() }),
@@ -117,7 +117,7 @@ function alsBlob(t) {
 }
 
 async function ausgeben() {
-  const name = `Maschenwerk-Sicherung-${new Date().toISOString().slice(0, 10)}.json`;
+  const name = `Woolly-Thoughts-Sicherung-${new Date().toISOString().slice(0, 10)}.json`;
   const anleitungen = await speicher.alle();
   // Stückweise zusammensetzen, damit große PDFs nicht als ein Riesentext im Speicher liegen.
   const teile = [`{"app":"maschenwerk","version":3,"anleitungen":${JSON.stringify(anleitungen)},"bilder":{`];
@@ -167,6 +167,7 @@ function pruefen(a) {
       id: istId(s.id) ? s.id : neueId(),
       art: ['reihe', 'text', 'titel'].includes(s.art) ? s.art : 'text',
       label: text(s.label), text: text(s.text), notiz: text(s.notiz),
+      ...(s.erledigt === true ? { erledigt: true } : {}), ...(+s.zaehler >= 1 ? { zaehler: Math.min(9999, Math.floor(+s.zaehler)) } : {}),
       soll: Math.max(1, Math.floor(+s.soll) || 1), ist: Math.max(0, Math.floor(+s.ist) || 0),
     })),
   };
@@ -289,6 +290,8 @@ async function stricken(id) {
       el('button', { class: 'knopf', onclick: () => wahl.click() }, 'Diagramm als Bild hinzufügen')), wahl,
     a.schritte.length ? el('h2', { class: 'abschnitt' }, a.absaetze ? 'Anleitung' : 'Text zum Abhaken') : null);
   liste.classList.toggle('lesen', !!a.absaetze);
+  const absatzStand = el('p', { class: 'leise' });
+  if (a.absaetze) schriften.append(absatzStand);
   app.replaceChildren(
     el('header', { class: 'kopf' },
       el('a', { class: 'zurueck', href: '#/' }, 'Übersicht'),
@@ -356,6 +359,45 @@ async function stricken(id) {
     groessenZeigen(); zeichnen(); sichern(a);
   }
 
+  const istAbsatz = s => a.absaetze && s.art === 'text' && /[\p{L}\d]/u.test(s.text);
+  function absatzZaehlen() {
+    const alle = a.schritte.filter(istAbsatz);
+    absatzStand.textContent = `${alle.filter(s => s.erledigt).length} von ${alle.length} Absätzen erledigt`;
+  }
+  function absatzLeiste(s, zeile) {
+    const zahl = el('b'), wort = el('small'), was = kuerzen(s.text, 30);
+    const haken = el('button', { class: 'erledigt', onclick: () => { if (s.erledigt) delete s.erledigt; else s.erledigt = true; zeigen(); sichern(a); } },
+      el('span', { class: 'kasten', 'aria-hidden': 'true' }), 'Erledigt');
+    haken.setAttribute('aria-label', `Erledigt: ${was}`);
+    const minus = el('button', { class: 'minus', 'aria-label': 'Eine Reihe zurück', onclick: () => stellen((s.zaehler || 0) - 1) }, '−');
+    function stellen(n) {
+      n = Math.min(9999, Math.max(0, n));
+      if (n) s.zaehler = n; else delete s.zaehler;
+      zeigen(); sichern(a);
+    }
+    function eintragen() {
+      const t = prompt('Bei welcher Reihe bist du? 0 setzt den Zähler zurück.', s.zaehler || 0);
+      if (t === null) return;
+      if (!/^\s*\d+\s*$/.test(t)) return hinweis('Bitte eine Zahl eintragen.');
+      stellen(+t);
+    }
+    function zeigen() {
+      const n = s.zaehler || 0;
+      zahl.textContent = n;
+      wort.textContent = n === 1 ? 'Reihe' : 'Reihen';
+      minus.disabled = !n;
+      haken.setAttribute('aria-pressed', String(!!s.erledigt));
+      zeile.classList.toggle('fertig', !!s.erledigt);
+      absatzZaehlen();
+    }
+    zeile.append(el('div', { class: 'absatz' }, haken,
+      el('div', { class: 'zaehler', role: 'group', 'aria-label': `Reihenzähler: ${was}` }, minus,
+        el('button', { class: 'zahl', 'aria-live': 'polite', onclick: eintragen }, zahl, wort),
+        el('button', { class: 'plus', 'aria-label': 'Eine Reihe weiter', onclick: () => stellen((s.zaehler || 0) + 1) }, '+'))));
+    zeigen();
+    return zeile;
+  }
+
   function zeichnen() {
     const jetzt = aktuell(), st = stand(a);
     oben.replaceChildren(strickband(st), el('span', { class: 'leise' }, `${st.fertig} von ${reihenWort(st.alle)}`));
@@ -366,14 +408,16 @@ async function stricken(id) {
         s.art === 'reihe' && s.soll > 1 && el('span', { class: 'mal' }, `${Math.min(s.ist, s.soll)} von ${s.soll}`),
       ];
       const mehr = el('button', { class: 'mehr', 'aria-label': `${name(s)}: Notiz und Bearbeiten`, onclick: () => oeffnen(s) });
-      return el('li', { class: [s.art, fertig(s) && s.art === 'reihe' && 'fertig', s === jetzt && 'jetzt'].filter(Boolean).join(' ') },
+      const zeile = el('li', { class: [s.art, fertig(s) && s.art === 'reihe' && 'fertig', s === jetzt && 'jetzt'].filter(Boolean).join(' ') },
         s.art === 'reihe'
           ? el('button', { class: 'haken', 'aria-pressed': String(fertig(s)), onclick: () => antippen(s) },
               el('span', { class: 'kasten', 'aria-hidden': 'true' }), el('span', { class: 'inhalt' }, inhalt))
           : el(s.art === 'titel' ? 'h2' : 'p', { class: 'inhalt' }, inhalt),
         mehr,
         s.notiz && el('button', { class: 'notiz', onclick: () => oeffnen(s) }, s.notiz));
+      return istAbsatz(s) ? absatzLeiste(s, zeile) : zeile;
     }));
+    absatzZaehlen();
     leiste.hidden = !st.reihen;
     leiste.replaceChildren(
       el('button', { class: 'knopf', disabled: !verlauf.length, onclick: () => { a.schritte = verlauf.pop(); zeichnen(); sichern(a); hinschauen(true); } }, 'Rückgängig'),
@@ -405,14 +449,14 @@ async function stricken(id) {
 
     function uebernehmen() {
       const teile = text.value.split('\n').map(t => t.trim()).filter(Boolean);
-      const neueSoll = zahl(soll, 999);
+      const neueSoll = zahl(soll, 999), alsAbsatz = a.absaetze && art.value !== 'reihe';
       const gleich = s.notiz === notiz.value.trim() && s.label === label.value.trim() && s.text === teile.join('\n') && s.art === art.value && s.soll === neueSoll;
       if (gleich) return;
       const war = fertig(s);
-      Object.assign(s, { notiz: notiz.value.trim(), label: label.value.trim(), text: teile[0] || '', art: art.value });
+      Object.assign(s, { notiz: notiz.value.trim(), label: label.value.trim(), text: (alsAbsatz ? teile.join('\n') : teile[0]) || '', art: art.value });
       if (neueSoll !== s.soll) { s.soll = neueSoll; s.ist = war ? neueSoll : Math.min(s.ist, neueSoll); }
       // Jede weitere Zeile im Textfeld wird eine eigene Reihe.
-      a.schritte.splice(a.schritte.indexOf(s) + 1, 0, ...zuSchritten(teile.slice(1).map(t => ({ art: s.art, label: '', text: t, soll: 1 }))));
+      if (!alsAbsatz) a.schritte.splice(a.schritte.indexOf(s) + 1, 0, ...zuSchritten(teile.slice(1).map(t => ({ art: s.art, label: '', text: t, soll: 1 }))));
     }
     const mitAenderung = f => () => { blatt.close(); aendern(() => { uebernehmen(); f?.(); }); };
 
@@ -440,7 +484,7 @@ async function stricken(id) {
         a.schritte.slice(0, a.schritte.indexOf(s) + 1).forEach(x => { if (x.art === 'reihe') x.ist = x.soll; });
       }) }, 'Bis hierher alles abhaken'),
       el('details', {}, el('summary', {}, 'Zeile bearbeiten'),
-        feld('b-text', 'Text (neue Zeile = neue Reihe)', text),
+        feld('b-text', a.absaetze ? 'Text' : 'Text (neue Zeile = neue Reihe)', text),
         feld('b-label', 'Bezeichnung', label),
         feld('b-art', 'Art', art),
         feld('b-soll', 'Wie oft stricken?', soll),
@@ -451,8 +495,12 @@ async function stricken(id) {
             v.notiz = [v.notiz, s.notiz].filter(Boolean).join('\n');
             a.schritte.splice(j, 1);
           }) }, 'Mit Zeile davor verbinden'),
-          el('button', { type: 'button', class: 'knopf gefahr', onclick: () => { blatt.close(); aendern(() => a.schritte.splice(a.schritte.indexOf(s), 1)); hinweis('Zeile gelöscht. „Rückgängig“ holt sie zurück.'); } }, 'Zeile löschen'))),
-      el('details', {}, el('summary', {}, 'Reihen wiederholen'),
+          el('button', { type: 'button', class: 'knopf gefahr', onclick: () => {
+            if (a.absaetze && !confirm('Diesen Absatz löschen? Das lässt sich nicht rückgängig machen.')) return;
+            blatt.close(); aendern(() => a.schritte.splice(a.schritte.indexOf(s), 1));
+            hinweis(a.absaetze ? 'Absatz gelöscht.' : 'Zeile gelöscht. „Rückgängig“ holt sie zurück.');
+          } }, 'Zeile löschen'))),
+      !a.absaetze && el('details', {}, el('summary', {}, 'Reihen wiederholen'),
         el('p', { class: 'leise' }, 'Fügt die letzten Reihen noch einmal zum Abhaken ein.'),
         el('div', { class: 'paar' },
           el('div', {}, feld('b-letzte', 'Letzte Reihen', letzte)),
@@ -470,7 +518,7 @@ async function stricken(id) {
     sichern(a);
   }
   async function umstellen() {
-    if (a.schritte.some(s => s.ist || s.notiz) && !confirm('Haken und Notizen im Text gehen dabei verloren. Die Diagramme bleiben unverändert. Trotzdem umstellen?')) return;
+    if (a.schritte.some(s => s.ist || s.notiz || s.erledigt || s.zaehler) && !confirm('Haken, Zähler und Notizen im Text gehen dabei verloren. Die Diagramme bleiben unverändert. Trotzdem umstellen?')) return;
     if (!a.absaetze) {
       try { await textNeuLesen(a); } catch { hinweis('Die PDF ließ sich nicht noch einmal lesen.'); return; }
     }
