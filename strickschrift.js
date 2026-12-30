@@ -131,7 +131,8 @@ async function strickschrift(aid, bid, einstellen) {
       el('div', { class: 'zeile' },
         el('button', { class: 'knopf', onclick: () => { gross = !gross; zeichnen(); hinschauen(); } }, gross ? 'Ganze Breite zeigen' : 'Größer zeigen'),
         dran ? el('button', { class: 'knopf', onclick: () => notieren(dran) }, `Notiz zu Reihe ${dran}`) : '',
-        el('button', { class: 'knopf', onclick: () => { einstellen = true; zeichnen(); scrollTo(0, 0); } }, 'Raster einstellen'),
+        b.entwurf ? el('a', { class: 'knopf', href: `#/m/${a.id}/${b.id}` }, 'Muster bearbeiten')
+          : el('button', { class: 'knopf', onclick: () => { einstellen = true; zeichnen(); scrollTo(0, 0); } }, 'Raster einstellen'),
         el('button', { class: 'knopf', onclick: umbenennen }, 'Umbenennen'),
         el('button', { class: 'knopf gefahr', onclick: entfernen }, 'Löschen')));
     leiste.replaceChildren(

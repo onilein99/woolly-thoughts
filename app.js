@@ -81,7 +81,8 @@ async function uebersicht() {
       el('div', { class: 'kacheln' },
         kachel('PDF hochladen', 'Die App sucht die Diagramme heraus und macht sie zum Abhaken bereit.', { class: 'gross', onclick: () => pdf.click() }),
         kachel('Diagramm als Bild', 'Foto oder Screenshot', { onclick: () => bild.click() }),
-        kachel('Text einfügen', 'Reihen zum Abhaken', { href: '#/neu' })),
+        kachel('Text einfügen', 'Reihen zum Abhaken', { href: '#/neu' }),
+        kachel('Muster zeichnen', 'Eigene Strickmuster in deiner Maschenprobe', { class: 'quer', href: '#/m' })),
       pdf, bild,
       el('h2', { class: 'abschnitt' }, 'Meine Anleitungen'),
       liste.length
@@ -145,7 +146,8 @@ function bildPruefen(b) {
   const gueltig = n => Number.isInteger(+n) && +n >= 1 && +n <= reihen;
   let oben = anteil(b.oben, 0), unten = anteil(b.unten, 1);
   if (unten <= oben) { oben = 0; unten = 1; }
-  return { id: b.id, name: typeof b.name === 'string' ? b.name : '', reihen, maschen: Math.max(0, Math.floor(+b.maschen) || 0),
+  const entwurf = b.entwurf && entwurfPruefen(b.entwurf, Math.floor(+b.maschen), reihen);
+  return { id: b.id, ...(entwurf ? { entwurf } : {}), name: typeof b.name === 'string' ? b.name : '', reihen, maschen: Math.max(0, Math.floor(+b.maschen) || 0),
     oben, unten, links: anteil(b.links, 0), rechts: anteil(b.rechts, 1), vonUnten: b.vonUnten !== false, erkannt: !!b.erkannt,
     erledigt: [...new Set((Array.isArray(b.erledigt) ? b.erledigt : []).filter(gueltig).map(Number))], runde: Math.max(1, Math.floor(+b.runde) || 1),
     ...(b.seite >= 1 && b.ort ? { seite: Math.floor(+b.seite), ort: { x: anteil(b.ort.x, 0), y: anteil(b.ort.y, 0), b: anteil(b.ort.b, 0), h: anteil(b.ort.h, 0) } } : {}),
@@ -287,7 +289,8 @@ async function stricken(id) {
       : a.pdf && el('p', { class: 'leise' }, 'In dieser PDF hat die App kein Diagramm gefunden. Öffne die Original-PDF, um eines selbst zu markieren.'),
     el('div', { class: 'zeile' },
       a.pdf && el('a', { class: 'knopf', href: `#/p/${a.id}` }, 'Original-PDF ansehen'),
-      el('button', { class: 'knopf', onclick: () => wahl.click() }, 'Diagramm als Bild hinzufügen')), wahl,
+      el('button', { class: 'knopf', onclick: () => wahl.click() }, 'Diagramm als Bild hinzufügen'),
+      el('a', { class: 'knopf', href: `#/m/${a.id}` }, 'Muster zeichnen')), wahl,
     a.schritte.length ? el('h2', { class: 'abschnitt' }, a.absaetze ? 'Anleitung' : 'Text zum Abhaken') : null);
   liste.classList.toggle('lesen', !!a.absaetze);
   const absatzStand = el('p', { class: 'leise' });
@@ -554,9 +557,13 @@ async function zeigeSeite() {
   const m = location.hash.match(/^#\/a\/([a-z0-9]+)$/);
   const b = location.hash.match(/^#\/b\/([a-z0-9]+)\/([a-z0-9]+)(\/neu)?$/);
   const p = location.hash.match(/^#\/p\/([a-z0-9]+)$/);
+  const z = location.hash.match(/^#\/m(?:\/([a-z0-9]+)(?:\/([a-z0-9]+))?)?$/);
   try {
     if (b) { wachGewollt = 'wakeLock' in navigator; wachHalten(); await strickschrift(b[1], b[2], !!b[3]); }
     else if (p) await pdfAnsicht(p[1]);
+    else if (location.hash === '#/malen') await musterMalen();
+    else if (z?.[2]) await musterOeffnen(z[1], z[2]);
+    else if (z) { await musterNeu(z[1]); scrollTo(0, 0); }
     else if (m) await stricken(m[1]);
     else { if (location.hash === '#/neu') neu(); else await uebersicht(); scrollTo(0, 0); }
   } catch {

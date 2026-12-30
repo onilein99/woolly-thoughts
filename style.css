@@ -1,3 +1,6 @@
+/* Google Fonts, liegen in der App (Lizenz: SIL Open Font License, siehe fonts/) */
+@font-face { font-family: "Bebas Neue"; src: url("fonts/bebas-neue.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Mulish"; src: url("fonts/mulish.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
 /* Farbwelt und Form wie onifotografie.de: Anthrazit, Weiß, Braun, eckige Kanten. Gilt immer, hell wie dunkel. */
 :root {
   color-scheme: dark;
@@ -6,12 +9,12 @@
   --schmal: "Bebas Neue", "DIN Condensed", "Avenir Next Condensed", "Arial Narrow", sans-serif;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--grund); color: var(--tinte); font: 17px/1.5 "Avenir Next", system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--grund); color: var(--tinte); font: 17px/1.5 Mulish, "Avenir Next", system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
 button, input, textarea, select { font: inherit; color: inherit; }
 button, a, summary { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; }
 h1, h2, p { margin: 0; }
-h1, h2, .knopf, .kachel strong, .karten strong, .liste strong { font-family: var(--schmal); font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+h1, h2, .knopf, .kachel strong, .karten strong, .liste strong { font-family: var(--schmal); font-weight: 400; text-transform: uppercase; letter-spacing: .03em; }
 h1 { font-size: 2.3rem; line-height: 1.05; overflow-wrap: anywhere; }
 h2 { font-size: 1.5rem; line-height: 1.15; }
 ul, ol { list-style: none; margin: 0; padding: 0; }
@@ -155,7 +158,7 @@ section.schriften { display: block; margin-bottom: .4rem; }
 .groessen[hidden] { display: none; }
 .groessen p { margin: 0 0 .5rem; color: var(--leise); }
 .groessen .knopf { min-width: 46px; padding-inline: .8rem; }
-.groessen [aria-pressed="true"] { background: var(--wolle); border-color: var(--wolle); color: var(--aufwolle); font-weight: 600; }
+.groessen [aria-pressed="true"] { background: var(--wolle); border-color: var(--wolle); color: var(--aufwolle); }
 .textknopf { min-height: 44px; padding: 0; border: 0; background: none; color: var(--akzent); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
 .meine { font-size: 1.3em; font-weight: 800; line-height: 1; }
 .andere { color: var(--leise); }
@@ -177,3 +180,21 @@ section.schriften { display: block; margin-bottom: .4rem; }
 li.fertig .kasten { background: var(--braun); border-color: var(--braun); }
 .lesen li.fertig p { color: #949494; }
 .lesen li.fertig .meine { font-weight: 700; }
+
+/* Muster zeichnen */
+.kachel.quer { grid-column: 1 / -1; }
+.formular h2 { margin-top: 1.6rem; }
+.formular .paar { align-items: end; }
+.formular .paar + .leise { margin-top: 1rem; }
+.formular > .breit { margin-top: 1.4rem; min-height: 56px; }
+.angefangen { display: grid; gap: .7rem; padding: 1rem; border: 1px solid var(--braun); }
+.malen { display: block; width: 100%; height: min(52vh, 34rem); border: 1px solid var(--linie); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
+.palette { display: flex; flex-wrap: wrap; gap: .4rem; margin: .9rem 0; }
+.farbe { width: 42px; height: 44px; padding: 0; border: 1px solid var(--linie); font-size: 1.2rem; font-weight: 800; cursor: pointer; }
+.farbe[aria-pressed="true"] { outline: 3px solid var(--braun); outline-offset: 2px; }
+.farbe.neu { background: none; color: var(--tinte); font-size: 1.6rem; font-weight: 400; }
+.farbwahl { position: absolute; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; }
+.werkzeuge { display: grid; gap: .8rem; }
+.werkzeuge [aria-pressed="true"] { background: var(--braun); border-color: var(--braun); color: var(--aufwolle); }
+.auswahlliste { display: grid; gap: .6rem; }
+.auswahlliste .knopf { min-height: 54px; justify-content: start; text-align: left; line-height: 1.15; }
