@@ -2,6 +2,12 @@
 const MUSTER_GRENZEN = { maschen: 200, reihen: 300, probe: 100, farben: 20 };
 const MUSTER_FARBEN = ['#ffffff', '#ba9a76', '#303030', '#8c2f3b', '#55735a', '#3d5f80'];
 
+// Bildvorlage: Lage und Breite in Maschen, gemessen ab der linken oberen Ecke des Musters.
+function vorlagePruefen(v) {
+  if (!istId(v?.id) || ![v.x, v.y, v.b].every(Number.isFinite) || v.b <= 0) return null;
+  return { id: v.id, x: v.x, y: v.y, b: v.b, staerke: v.staerke >= 0.1 && v.staerke <= 1 ? v.staerke : 0.7, an: v.an !== false, grund: Number.isInteger(v.grund) && v.grund >= 0 && v.grund < MUSTER_GRENZEN.farben ? v.grund : 0 };
+}
+
 // Prüft einen Entwurf (aus Sicherung oder Zwischenspeicher); sonst null.
 function entwurfPruefen(e, maschen, reihen) {
   const ganz = (n, max) => Number.isInteger(n) && n >= 1 && n <= max;
@@ -10,7 +16,8 @@ function entwurfPruefen(e, maschen, reihen) {
   if (!farben.length || typeof e.feld !== 'string' || e.feld.length !== maschen * reihen) return null;
   if ([...e.feld].some(z => !(parseInt(z, 36) < farben.length))) return null;
   const probe = (n, sonst) => +n >= 1 && +n <= MUSTER_GRENZEN.probe ? +n : sonst;
-  return { farben, feld: e.feld, mp: probe(e.mp, 20), rp: probe(e.rp, 28) };
+  const vorlage = vorlagePruefen(e.vorlage);
+  return { farben, feld: e.feld, mp: probe(e.mp, 20), rp: probe(e.rp, 28), ...(vorlage ? { vorlage } : {}) };
 }
 
 // Der angefangene Entwurf bleibt liegen, auch wenn die App geschlossen wird.
@@ -23,7 +30,17 @@ const zwischen = {
   },
   sichern(e) { try { localStorage.setItem('entwurf', JSON.stringify(e)); } catch { hinweis('Der Entwurf ließ sich nicht zwischenspeichern.'); } },
   weg() { localStorage.removeItem('entwurf'); },
+  // Entwurf aufgeben; seine Bildvorlage nur löschen, wenn kein gespeichertes Diagramm sie braucht.
+  async verwerfen() {
+    const e = this.lesen();
+    this.weg();
+    if (e?.vorlage) await vorlageLoeschen(e.vorlage.id, e);
+  },
 };
+async function vorlageLoeschen(id, e) {
+  const a = e.aid && await speicher.holen(e.aid);
+  if (a?.bilder?.find(b => b.id === e.bid)?.entwurf?.vorlage?.id !== id) await speicher.bildLoeschen(id);
+}
 
 const cm = n => n.toLocaleString('de-DE', { maximumFractionDigits: 1 });
 const massText = e => `${e.maschen} Maschen × ${reihenWort(e.reihen)}, gestrickt etwa ${cm(e.maschen / e.mp * 10)} × ${cm(e.reihen / e.rp * 10)}\u00a0cm`;
@@ -63,11 +80,12 @@ async function musterNeu(aid) {
     el('header', { class: 'kopf' }, el('a', { class: 'zurueck', href: a ? `#/a/${a.id}` : '#/' }, a ? kuerzen(a.titel, 28) : 'Übersicht'), el('h1', {}, 'Muster zeichnen')),
     el('main', {},
       alt && el('div', { class: 'angefangen' }, el('p', {}, `Angefangen: „${alt.name}“, ${alt.maschen} × ${alt.reihen}`), el('a', { class: 'knopf haupt', href: '#/malen' }, 'Weiterzeichnen')),
-      el('form', { class: 'formular', onsubmit: ev => {
+      el('form', { class: 'formular', onsubmit: async ev => {
         ev.preventDefault();
         const w = felder.lesen();
         if (!w) return hinweis('Bitte alle vier Zahlen prüfen.');
         if (alt && !confirm(`Dein angefangener Entwurf „${alt.name}“ wird dabei verworfen. Trotzdem neu beginnen?`)) return;
+        await zwischen.verwerfen();
         zwischen.sichern({ ...w, name: name.value.trim() || 'Mein Muster', farben: MUSTER_FARBEN, feld: '0'.repeat(w.maschen * w.reihen), ...(a ? { aid: a.id } : {}) });
         location.hash = '#/malen';
       } },
@@ -81,6 +99,7 @@ async function musterOeffnen(aid, bid) {
   if (!b?.entwurf) { location.replace('#/'); return; }
   if (alt?.bid !== bid) {
     if (alt && !confirm(`Dein angefangener Entwurf „${alt.name}“ wird dabei verworfen. Trotzdem dieses Muster öffnen?`)) { location.replace(`#/b/${aid}/${bid}`); return; }
+    await zwischen.verwerfen();
     zwischen.sichern({ ...b.entwurf, name: b.name || a.titel, maschen: b.maschen, reihen: b.reihen, aid, bid });
   }
   location.replace('#/malen');
@@ -89,6 +108,37 @@ async function musterOeffnen(aid, bid) {
 function farbeLesbar(hex) {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
   return r * 0.3 + g * 0.59 + b * 0.11 > 140 ? '#202020' : '#ffffff';
+}
+
+const GARNFARBEN = ['#ffffff', '#f3ead8', '#dfd0b2', '#ba9a76', '#8a6242', '#4e3524', '#d9d9d9', '#9a9a9a', '#5c5c5c', '#303030', '#000000', '#f2c84b', '#d9902f', '#c65a2e', '#b3282d', '#7d1f35', '#f0b7bd', '#d0648a', '#8a6bb0', '#4d3a73', '#a9cbe3', '#4f86b5', '#233f6b', '#2f7f86', '#a9c4a0', '#6f8f4e', '#55735a', '#234a36'];
+function hexZuHsl(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), max = Math.max(r, g, b), d = max - Math.min(r, g, b), l = max - d / 2;
+  const h = !d ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, d ? d / (1 - Math.abs(2 * l - 1)) * 100 : 0, l * 100];
+}
+function hslZuHex(h, s, l) {
+  const a = s / 100 * Math.min(l / 100, 1 - l / 100);
+  return '#' + [0, 8, 4].map(n => { const k = (n + h / 30) % 12; return Math.round(255 * (l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }).join('');
+}
+// Eigene Farbauswahl: der eingebaute Farbwähler öffnet sich auf dem iPhone nicht zuverlässig.
+function farbBlatt(titel, start, beiWahl) {
+  let hex = start;
+  const probe = el('div', { class: 'farbprobe', role: 'img', 'aria-label': 'Gewählte Farbe' });
+  const regler = (id, name, max) => { const i = el('input', { id, type: 'range', min: 0, max, step: 1, oninput: () => { hex = hslZuHex(+ton.value, +satt.value, +hell.value); malen(); } }); return [i, el('label', { for: id }, name)]; };
+  const [ton, tonName] = regler('f-ton', 'Farbton', 359), [satt, sattName] = regler('f-satt', 'Kräftigkeit', 100), [hell, hellName] = regler('f-hell', 'Helligkeit', 100);
+  const felder = el('div', { class: 'farbfeld' }, GARNFARBEN.map(f => el('button', { type: 'button', class: 'farbe', style: `background:${f}`, 'data-farbe': f, 'aria-label': `Farbe ${f}`, onclick: () => { hex = f; stellen(); malen(); } })));
+  const stellen = () => { [ton.value, satt.value, hell.value] = hexZuHsl(hex).map(Math.round); };
+  function malen() {
+    probe.style.background = hex;
+    satt.style.background = `linear-gradient(to right, ${hslZuHex(+ton.value, 0, +hell.value)}, ${hslZuHex(+ton.value, 100, +hell.value)})`;
+    hell.style.background = `linear-gradient(to right, #000, ${hslZuHex(+ton.value, +satt.value, 50)}, #fff)`;
+    felder.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.farbe === hex)));
+  }
+  stellen(); malen();
+  blatt.replaceChildren(el('div', { class: 'blattkopf' }, el('h2', {}, titel), el('button', { type: 'button', class: 'knopf', onclick: () => blatt.close() }, 'Abbrechen'), el('button', { type: 'button', class: 'knopf haupt', onclick: () => { blatt.close(); beiWahl(hex); } }, 'Übernehmen')),
+    probe, felder, el('div', { class: 'farbregler' }, tonName, ton, sattName, satt, hellName, hell));
+  blatt.showModal();
+  blatt.scrollTop = 0;
 }
 
 // Fertiges Diagramm als Bild, mit Reihen- und Maschenzahlen
@@ -110,7 +160,7 @@ async function musterBild(e) {
   }
   x.fillStyle = '#303030'; x.font = `${schrift}px sans-serif`; x.textBaseline = 'middle';
   const jede = platz => [1, 2, 5, 10, 20, 50].find(n => n * platz >= schrift * 1.3) || 50;
-  const zeige = (n, s) => n === 1 || n % s === 0;
+  const zeige = (n, s) => n === 1 || (n % s === 0 && !(s === 2 && n === 2));
   const sr = jede(zh), sm = jede(zb / 1.3);
   for (let n = 1; n <= e.reihen; n++) if (zeige(n, sr)) x.fillText(n, rand + b + 5, rand + (e.reihen - n + 0.5) * zh);
   x.textAlign = 'center';
@@ -125,6 +175,14 @@ async function musterMalen() {
   if (!e) { location.replace('#/m'); return; }
   const ziel = e.aid && await speicher.holen(e.aid);
   if (!ziel) { delete e.aid; delete e.bid; }
+  let vorlageBild = null;
+  const vorlageLaden = async () => {
+    vorlageBild = null;
+    const x = e.vorlage && await speicher.bildHolen(e.vorlage.id);
+    if (x) vorlageBild = await bildLaden(x.blob).catch(() => null);
+    if (!vorlageBild) delete e.vorlage;
+  };
+  await vorlageLaden();
   let feld = [...e.feld].map(z => parseInt(z, 36)), farbe = Math.min(1, e.farben.length - 1), werkzeug = 'stift';
   const zurueck = [], vor = [];
   const RAND_R = 30, RAND_U = 20;
@@ -136,13 +194,20 @@ async function musterMalen() {
   const palette = el('div', { class: 'palette', role: 'group', 'aria-label': 'Farben' });
   const werkzeuge = el('div', { class: 'werkzeuge' });
   const leiste = el('div', { class: 'leiste' });
-  const wahl = el('input', { type: 'color', class: 'farbwahl', 'aria-label': 'Farbe wählen', tabindex: -1 });
+  const wahl = bildWahl(vorlageNehmen);
   app.replaceChildren(
     el('header', { class: 'kopf' }, el('a', { class: 'zurueck', href: ziel ? (e.bid ? `#/b/${e.aid}/${e.bid}` : `#/a/${e.aid}`) : '#/' }, ziel ? kuerzen(ziel.titel, 28) : 'Übersicht'), h1, info),
     el('main', { class: 'mitleiste' }, c, palette, werkzeuge, wahl), leiste);
 
+  // Das Bild scheint durch die Farbe, die als Untergrund liegt. Ist sie ganz übermalt, gilt die häufigste.
+  function grundFinden(neu) {
+    if (!e.vorlage || (!neu && feld.includes(e.vorlage.grund))) return;
+    const n = e.farben.map(() => 0);
+    feld.forEach(f => n[f]++);
+    e.vorlage.grund = n.indexOf(Math.max(...n));
+  }
   const packen = () => feld.map(n => n.toString(36)).join('');
-  function ablegen() { e.feld = packen(); zwischen.sichern(e); }
+  function ablegen() { grundFinden(); e.feld = packen(); zwischen.sichern(e); }
   const foto = () => JSON.stringify([e.farben, packen(), e.maschen, e.reihen]);
   function merken(davor = foto()) { zurueck.push(davor); if (zurueck.length > 60) zurueck.shift(); vor.length = 0; }
   function laden(t) {
@@ -175,7 +240,16 @@ async function musterMalen() {
     const m0 = Math.max(0, Math.floor(-ox / zb)), m1 = Math.min(e.maschen, Math.ceil((pb - ox) / zb));
     const r0 = Math.max(0, Math.floor(-oy / h)), r1 = Math.min(e.reihen, Math.ceil((ph - oy) / h));
     x.save(); x.beginPath(); x.rect(0, 0, pb, ph); x.clip();
+    const v = vorlageBild && e.vorlage.an ? e.vorlage : null;
+    if (v) {
+      x.fillStyle = e.farben[v.grund] || e.farben[0]; x.fillRect(ox, oy, e.maschen * zb, e.reihen * h);
+      x.save(); x.beginPath(); x.rect(ox, oy, e.maschen * zb, e.reihen * h); x.clip();
+      x.globalAlpha = v.staerke;
+      x.drawImage(vorlageBild, ox + v.x * zb, oy + v.y * zb, v.b * zb, v.b * zb * vorlageBild.naturalHeight / vorlageBild.naturalWidth);
+      x.restore();
+    }
     for (let r = r0; r < r1; r++) for (let m = m0; m < m1; m++) {
+      if (v && feld[r * e.maschen + m] === v.grund) continue;
       x.fillStyle = e.farben[feld[r * e.maschen + m]];
       x.fillRect(ox + m * zb, oy + r * h, zb + 0.5, h + 0.5);
     }
@@ -188,30 +262,42 @@ async function musterMalen() {
     const jede = platz => [1, 2, 5, 10, 20, 50].find(n => n * platz >= 15) || 100;
     const sr = jede(h), sm = jede(zb / 1.4);
     x.textAlign = 'left';
-    for (let r = r0; r < r1; r++) { const n = e.reihen - r, y = oy + (r + 0.5) * h; if ((n === 1 || n % sr === 0) && y > 5 && y < ph) x.fillText(n, Math.min(pb, ox + e.maschen * zb) + 5, y); }
+    for (let r = r0; r < r1; r++) { const n = e.reihen - r, y = oy + (r + 0.5) * h; if ((n === 1 || (n % sr === 0 && !(sr === 2 && n === 2))) && y > 5 && y < ph) x.fillText(n, Math.min(pb, ox + e.maschen * zb) + 5, y); }
     x.textAlign = 'center';
-    for (let m = m0; m < m1; m++) { const n = e.maschen - m, q = ox + (m + 0.5) * zb; if ((n === 1 || n % sm === 0) && q > 5 && q < pb) x.fillText(n, q, Math.min(ph, oy + e.reihen * h) + 11); }
+    for (let m = m0; m < m1; m++) { const n = e.maschen - m, q = ox + (m + 0.5) * zb; if ((n === 1 || (n % sm === 0 && !(sm === 2 && n === 2))) && q > 5 && q < pb) x.fillText(n, q, Math.min(ph, oy + e.reihen * h) + 11); }
   }
 
   function alles() {
     h1.textContent = e.name;
     info.textContent = massText(e);
-    palette.replaceChildren(...e.farben.map((f, i) => el('button', { class: 'farbe', style: `background:${f};color:${farbeLesbar(f)}`, 'aria-pressed': String(i === farbe), 'aria-label': `Farbe ${i + 1}`, onclick: () => { farbe = i; if (werkzeug === 'hand') werkzeug = 'stift'; alles(); } }, i === farbe ? '✓' : '')),
+    palette.replaceChildren(...e.farben.map((f, i) => el('button', { class: 'farbe', style: `background:${f};color:${farbeLesbar(f)}`, 'aria-pressed': String(i === farbe), 'aria-label': i === farbe ? `Farbe ${i + 1} ändern` : `Farbe ${i + 1}`, onclick: () => { if (i === farbe && !/hand|bild/.test(werkzeug)) return farbeWaehlen(i); farbe = i; if (/hand|bild/.test(werkzeug)) werkzeug = 'stift'; alles(); } }, i === farbe ? '✓' : '')),
       e.farben.length < MUSTER_GRENZEN.farben ? el('button', { class: 'farbe neu', 'aria-label': 'Farbe hinzufügen', onclick: () => farbeWaehlen(null) }, '+') : '');
     const art = (w, t) => el('button', { class: 'knopf', 'aria-pressed': String(werkzeug === w), onclick: () => { werkzeug = w; alles(); } }, t);
+    const v = vorlageBild && e.vorlage;
     werkzeuge.replaceChildren(
       el('div', { class: 'zeile', role: 'group', 'aria-label': 'Werkzeug' }, art('stift', 'Stift'), art('fuellen', 'Füllen'), art('hand', 'Verschieben')),
+      el('p', { class: 'leise' }, 'Tippe die gewählte Farbe noch einmal an, um sie zu ändern.'),
       el('div', { class: 'zeile' },
         el('button', { class: 'knopf', 'aria-label': 'Kleiner zeigen', onclick: () => zoomen(1 / 1.5) }, '−'),
         el('button', { class: 'knopf', 'aria-label': 'Größer zeigen', onclick: () => zoomen(1.5) }, '+'),
         el('button', { class: 'knopf', onclick: () => { einpassen(); malen(); } }, 'Alles zeigen'),
         el('button', { class: 'knopf', disabled: !vor.length, onclick: () => { zurueck.push(foto()); laden(vor.pop()); } }, 'Wiederholen')),
+      el('div', { class: 'vorlage' }, el('h2', {}, 'Bild zum Nachmalen'), v ? [
+        el('p', { class: 'leise' }, werkzeug === 'bild' ? 'Jetzt bewegst du das Bild: mit einem Finger verschieben, mit zwei Fingern vergrößern.' : 'Das Bild scheint durch, wo noch nichts gemalt ist. Im fertigen Diagramm ist es nicht zu sehen.'),
+        el('div', { class: 'zeile' }, werkzeug === 'bild' ? el('button', { class: 'knopf haupt', onclick: () => { werkzeug = 'stift'; alles(); } }, 'Bild sitzt') : el('button', { class: 'knopf', onclick: () => { v.an = true; werkzeug = 'bild'; ablegen(); alles(); c.scrollIntoView({ block: 'center' }); } }, 'Bild anpassen'),
+          werkzeug === 'bild' && el('button', { class: 'knopf', 'aria-label': 'Bild kleiner', onclick: () => bildZoomen(1 / 1.1) }, '−'),
+          werkzeug === 'bild' && el('button', { class: 'knopf', 'aria-label': 'Bild größer', onclick: () => bildZoomen(1.1) }, '+'),
+          werkzeug !== 'bild' && el('button', { class: 'knopf', onclick: () => { v.an = !v.an; ablegen(); alles(); } }, v.an ? 'Ausblenden' : 'Einblenden'),
+          el('button', { class: 'knopf', onclick: () => wahl.click() }, 'Anderes Bild'),
+          el('button', { class: 'knopf gefahr', onclick: vorlageEntfernen }, 'Bild entfernen')),
+        el('label', { for: 'v-staerke' }, 'Wie kräftig das Bild durchscheint'),
+        el('input', { id: 'v-staerke', type: 'range', min: 10, max: 100, value: Math.round(v.staerke * 100), oninput: ev => { v.staerke = ev.target.value / 100; v.an = true; malen(); }, onchange: () => { ablegen(); alles(); } }),
+      ] : el('button', { class: 'knopf', onclick: () => wahl.click() }, 'Bild einfügen')),
       el('p', { class: 'leise' }, 'Mit zwei Fingern verschiebst und vergrößerst du das Muster. Reihe 1 ist unten, Masche 1 rechts.'),
       el('div', { class: 'zeile' },
-        el('button', { class: 'knopf', onclick: () => farbeWaehlen(farbe) }, 'Gewählte Farbe ändern'),
         el('button', { class: 'knopf', onclick: groesse }, 'Größe und Maschenprobe'),
         el('button', { class: 'knopf', onclick: () => { const t = prompt('Name des Musters', e.name)?.trim(); if (t) { e.name = t; ablegen(); alles(); } } }, 'Umbenennen'),
-        el('button', { class: 'knopf gefahr', onclick: () => { if (confirm(e.bid ? 'Änderungen verwerfen? Das gespeicherte Diagramm bleibt, wie es war.' : 'Diesen Entwurf verwerfen? Das lässt sich nicht rückgängig machen.')) { zwischen.weg(); location.hash = ziel ? (e.bid ? `#/b/${e.aid}/${e.bid}` : `#/a/${e.aid}`) : '#/'; } } }, 'Verwerfen')));
+        el('button', { class: 'knopf gefahr', onclick: async () => { if (confirm(e.bid ? 'Änderungen verwerfen? Das gespeicherte Diagramm bleibt, wie es war.' : 'Diesen Entwurf verwerfen? Das lässt sich nicht rückgängig machen.')) { await zwischen.verwerfen(); location.hash = ziel ? (e.bid ? `#/b/${e.aid}/${e.bid}` : `#/a/${e.aid}`) : '#/'; } } }, 'Verwerfen')));
     leiste.replaceChildren(
       el('button', { class: 'knopf', disabled: !zurueck.length, onclick: () => { vor.push(foto()); laden(zurueck.pop()); } }, 'Rückgängig'),
       el('button', { class: 'knopf haupt', onclick: fertigstellen }, e.bid ? 'Änderungen speichern' : 'Zum Projekt'));
@@ -219,13 +305,44 @@ async function musterMalen() {
   }
 
   function farbeWaehlen(nr) {
-    wahl.value = nr === null ? '#8a6bb0' : e.farben[nr];
-    wahl.onchange = () => {
+    farbBlatt(nr === null ? 'Neue Farbe' : 'Farbe ändern', nr === null ? '#d9902f' : e.farben[nr], hex => {
       merken();
-      if (nr === null) { e.farben = [...e.farben, wahl.value]; farbe = e.farben.length - 1; } else e.farben = e.farben.map((f, i) => i === nr ? wahl.value : f);
+      if (nr === null) { e.farben = [...e.farben, hex]; farbe = e.farben.length - 1; } else e.farben = e.farben.map((f, i) => i === nr ? hex : f);
+      if (/hand|bild/.test(werkzeug)) werkzeug = 'stift';
       ablegen(); alles();
-    };
-    wahl.click();
+    });
+  }
+
+  async function vorlageNehmen(datei) {
+    const blob = await alsJpeg(aufLeinwand(await bildLaden(datei), 1600)), alt = e.vorlage?.id, id = neueId();
+    await speicher.bildSichern({ id, blob });
+    e.vorlage = { id, x: 0, y: 0, b: e.maschen, staerke: 0.7, an: true, grund: 0 };
+    grundFinden(true);
+    await vorlageLaden();
+    // So einpassen, dass das ganze Bild ins Muster passt.
+    const hoch = e.reihen * e.mp / e.rp, v = vorlageBild.naturalHeight / vorlageBild.naturalWidth;
+    e.vorlage.b = Math.min(e.maschen, hoch / v);
+    e.vorlage.x = (e.maschen - e.vorlage.b) / 2; e.vorlage.y = (hoch - e.vorlage.b * v) / 2;
+    werkzeug = 'bild';
+    ablegen(); alles();
+    c.scrollIntoView({ block: 'center' });
+    if (alt) await vorlageLoeschen(alt, e);
+  }
+  async function vorlageEntfernen() {
+    if (!confirm('Das Bild zum Nachmalen entfernen? Dein gezeichnetes Muster bleibt.')) return;
+    const id = e.vorlage.id;
+    delete e.vorlage; vorlageBild = null;
+    if (werkzeug === 'bild') werkzeug = 'stift';
+    ablegen(); alles();
+    await vorlageLoeschen(id, e);
+  }
+  // px, py: Punkt auf der Zeichenfläche, der beim Vergrößern stehen bleibt
+  function bildZoomen(f, px, py) {
+    const v = e.vorlage, neu = Math.max(e.maschen * 0.1, Math.min(e.maschen * 20, v.b * f)), k = neu / v.b;
+    const qx = px === undefined ? v.x + v.b / 2 : (px - ox) / zb, qy = py === undefined ? v.y + v.b * vorlageBild.naturalHeight / vorlageBild.naturalWidth / 2 : (py - oy) / zb;
+    v.x = qx - (qx - v.x) * k; v.y = qy - (qy - v.y) * k; v.b = neu;
+    if (px === undefined) ablegen();
+    malen();
   }
 
   function groesse() {
@@ -242,6 +359,7 @@ async function musterMalen() {
         for (let r = 1; r <= Math.min(w.reihen, e.reihen); r++) for (let m = 1; m <= Math.min(w.maschen, e.maschen); m++) neu[(w.reihen - r) * w.maschen + w.maschen - m] = feld[(e.reihen - r) * e.maschen + e.maschen - m];
         feld = neu;
       }
+      if (e.vorlage) { e.vorlage.x += w.maschen - e.maschen; e.vorlage.y += w.reihen * w.mp / w.rp - e.reihen * e.mp / e.rp; }
       Object.assign(e, w);
       blatt.close(); einpassen(); ablegen(); alles();
     } },
@@ -252,15 +370,17 @@ async function musterMalen() {
   }
 
   async function ablegenIn(a) {
-    const { blob, raster } = await musterBild(e), entwurf = { farben: e.farben, feld: e.feld, mp: e.mp, rp: e.rp };
+    const { blob, raster } = await musterBild(e), entwurf = { farben: e.farben, feld: e.feld, mp: e.mp, rp: e.rp, ...(e.vorlage ? { vorlage: e.vorlage } : {}) };
     a.bilder ||= [];
     let b = e.bid && a.bilder.find(x => x.id === e.bid);
+    const alteVorlage = b && b.entwurf?.vorlage?.id;
     if (b) {
       await speicher.bildSichern({ id: b.id, blob });
       Object.assign(b, raster, { name: e.name, entwurf, erledigt: b.erledigt.filter(n => n <= e.reihen), notizen: Object.fromEntries(Object.entries(b.notizen).filter(([n]) => +n <= e.reihen)) });
     } else b = await schriftAnlegen(a, blob, raster, { name: e.name, entwurf });
     a.genutzt = Date.now();
     await speicher.sichern(a);
+    if (alteVorlage && alteVorlage !== e.vorlage?.id) await speicher.bildLoeschen(alteVorlage);
     zwischen.weg();
     navigator.storage?.persist?.();
     hinweis('Als Diagramm gespeichert');
@@ -321,7 +441,7 @@ async function musterMalen() {
     ev.preventDefault();
     try { c.setPointerCapture(ev.pointerId); } catch { /* Zeiger schon weg */ }
     finger.set(ev.pointerId, ort(ev));
-    if (finger.size > 1 || werkzeug === 'hand') { strichEnde(true); griff = lage(); return; }
+    if (finger.size > 1 || /hand|bild/.test(werkzeug)) { strichEnde(true); griff = lage(); return; }
     const z = zelle(ort(ev));
     davor = foto();
     if (!z) return;
@@ -333,6 +453,12 @@ async function musterMalen() {
     finger.set(ev.pointerId, ort(ev));
     if (griff) {
       const l = lage();
+      if (werkzeug === 'bild' && e.vorlage) {
+        e.vorlage.x += (l.x - griff.x) / zb; e.vorlage.y += (l.y - griff.y) / zb;
+        if (finger.size > 1 && griff.w > 20) bildZoomen(l.w / griff.w, l.x, l.y); else malen();
+        griff = l;
+        return;
+      }
       ox += l.x - griff.x; oy += l.y - griff.y;
       if (finger.size > 1 && griff.w > 20) zoomen(l.w / griff.w, l.x, l.y); else { begrenzen(); malen(); }
       griff = l;
@@ -348,7 +474,7 @@ async function musterMalen() {
   });
   const los = ev => {
     if (!finger.delete(ev.pointerId)) return;
-    if (griff) griff = finger.size ? lage() : null; else strichEnde(ev.type === 'pointercancel');
+    if (griff) { griff = finger.size ? lage() : null; if (!griff && werkzeug === 'bild') ablegen(); } else strichEnde(ev.type === 'pointercancel');
   };
   c.addEventListener('pointerup', los);
   c.addEventListener('pointercancel', los);

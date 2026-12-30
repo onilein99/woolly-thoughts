@@ -235,6 +235,7 @@ async function strickschrift(aid, bid, einstellen) {
     if (!rest.length && !a.schritte.length && !a.pdf) await speicher.loeschen(a.id);
     else { a.bilder = rest; await speicher.sichern(a); }
     await speicher.bildLoeschen(b.id);
+    if (b.entwurf?.vorlage) await speicher.bildLoeschen(b.entwurf.vorlage.id);
     location.replace(rest.length || a.schritte.length || a.pdf ? `#/a/${a.id}` : '#/');
   }
 

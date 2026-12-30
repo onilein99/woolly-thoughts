@@ -1,5 +1,5 @@
 // Bei jeder neuen Fassung der App die Nummer erhöhen.
-const CACHE = 'maschenwerk-12';
+const CACHE = 'maschenwerk-13';
 const DATEIEN = ['index.html', 'style.css', 'erkennung.js', 'groesse.js', 'speicher.js', 'raster.js', 'strickschrift.js', 'pdf.js', 'muster.js', 'app.js', 'manifest.json', 'icon.png', 'fonts/bebas-neue.woff2', 'fonts/mulish.woff2'];
 // PDF.js ist groß und ändert sich selten, deshalb ein eigener Speicher.
 const PDF_CACHE = 'maschenwerk-pdfjs-6.5.438';

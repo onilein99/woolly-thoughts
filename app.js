@@ -52,7 +52,7 @@ const reihenWort = n => n === 1 ? '1 Reihe' : `${n} Reihen`;
 const zuSchritten = roh => roh.map(s => ({ id: neueId(), ist: 0, notiz: '', ...s }));
 
 /* ---------- Übersicht ---------- */
-const anhaenge = a => [...(a.bilder || []).map(b => b.id), ...(a.pdf ? [a.pdf.id] : [])];
+const anhaenge = a => [...(a.bilder || []).flatMap(b => b.entwurf?.vorlage ? [b.id, b.entwurf.vorlage.id] : [b.id]), ...(a.pdf ? [a.pdf.id] : [])];
 const nurEinBild = a => !a.schritte.length && !a.pdf && a.bilder?.length === 1;
 const adresse = a => nurEinBild(a) ? `#/b/${a.id}/${a.bilder[0].id}` : `#/a/${a.id}`;
 const leereAnleitung = titel => ({ id: neueId(), titel, quelle: '', erstellt: Date.now(), genutzt: Date.now(), schritte: [], bilder: [] });
@@ -192,6 +192,7 @@ async function einspielen(e) {
     };
     for (const a of neu) {
       a.bilder = a.bilder.filter(b => anhang(b.id, 'image/'));
+      for (const b of a.bilder) if (b.entwurf?.vorlage && !anhang(b.entwurf.vorlage.id, 'image/')) delete b.entwurf.vorlage;
       if (a.pdf && !anhang(a.pdf.id, 'application/pdf')) delete a.pdf;
     }
     const da = new Set((await speicher.alle()).map(a => a.id));

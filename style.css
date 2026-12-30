@@ -193,8 +193,17 @@ li.fertig .kasten { background: var(--braun); border-color: var(--braun); }
 .farbe { width: 42px; height: 44px; padding: 0; border: 1px solid var(--linie); font-size: 1.2rem; font-weight: 800; cursor: pointer; }
 .farbe[aria-pressed="true"] { outline: 3px solid var(--braun); outline-offset: 2px; }
 .farbe.neu { background: none; color: var(--tinte); font-size: 1.6rem; font-weight: 400; }
-.farbwahl { position: absolute; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; }
 .werkzeuge { display: grid; gap: .8rem; }
 .werkzeuge [aria-pressed="true"] { background: var(--braun); border-color: var(--braun); color: var(--aufwolle); }
 .auswahlliste { display: grid; gap: .6rem; }
 .auswahlliste .knopf { min-height: 54px; justify-content: start; text-align: left; line-height: 1.15; }
+
+.farbprobe { height: 64px; border: 1px solid var(--linie); margin-bottom: .9rem; }
+.farbfeld { display: grid; grid-template-columns: repeat(7, 1fr); gap: .45rem; }
+.farbfeld .farbe { width: 100%; }
+.farbregler { display: grid; gap: .5rem; margin-top: 1.1rem; }
+.farbregler input + label { margin-top: .5rem; }
+input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 30px; margin: 0; padding: 0; border: 1px solid var(--linie); border-radius: 0; background: var(--flaeche); touch-action: none; }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 40px; border: 3px solid #202020; outline: 2px solid #fff; background: #fff; }
+#f-ton { background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+.vorlage { display: grid; gap: .8rem; justify-items: start; padding: 1rem 0; border-block: 1px solid var(--linie); }
