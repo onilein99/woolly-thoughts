@@ -162,6 +162,7 @@ function pruefen(a) {
     titel: a.titel, quelle: text(a.quelle), erstellt: +a.erstellt || Date.now(), genutzt: +a.genutzt || Date.now(),
     bilder: (Array.isArray(a.bilder) ? a.bilder : []).filter(b => istId(b?.id)).map(bildPruefen),
     ...(typeof a.absaetze === 'boolean' ? { absaetze: a.absaetze } : {}),
+    ...(a.klapp && typeof a.klapp === 'object' ? { klapp: Object.fromEntries(Object.entries(a.klapp).filter(([k, v]) => istId(k) && typeof v === 'boolean')) } : {}),
     ...(typeof a.groesse === 'string' ? { groesse: a.groesse } : {}),
     ...(Array.isArray(a.groessen) ? { groessen: a.groessen.filter(g => typeof g === 'string').slice(0, 20) } : {}),
     ...(istId(a.pdf?.id) ? { pdf: { id: a.pdf.id, seiten: Math.max(1, Math.floor(+a.pdf.seiten) || 1) } } : {}),
@@ -169,6 +170,7 @@ function pruefen(a) {
       id: istId(s.id) ? s.id : neueId(),
       art: ['reihe', 'text', 'titel'].includes(s.art) ? s.art : 'text',
       label: text(s.label), text: text(s.text), notiz: text(s.notiz),
+      ...(['vorab', 'tipps', 'teil'].includes(s.bereich) ? { bereich: s.bereich } : {}),
       ...(s.erledigt === true ? { erledigt: true } : {}), ...(+s.zaehler >= 1 ? { zaehler: Math.min(9999, Math.floor(+s.zaehler)) } : {}),
       soll: Math.max(1, Math.floor(+s.soll) || 1), ist: Math.max(0, Math.floor(+s.ist) || 0),
     })),
@@ -363,9 +365,43 @@ async function stricken(id) {
     groessenZeigen(); zeichnen(); sichern(a);
   }
 
+  /* Teile zum Ein- und Ausklappen. Einleitung und Tipps sind anfangs zu. */
+  let teile = [];
+  const istOffen = g => a.klapp?.[g.id] ?? g.art === 'teil';
+  const klappen = (g, offen) => { a.klapp = { ...a.klapp, [g.id]: offen }; };
+  const klappAlle = el('button', { class: 'textknopf', hidden: true, onclick: () => {
+    const auf = !teile.some(istOffen);
+    teile.forEach(g => klappen(g, auf));
+    zeichnen(); sichern(a);
+  } });
+  schriften.append(klappAlle);
+  function teilZeigen(g, zeileFuer) {
+    const inhalt = el('ol', { class: 'teilinhalt', id: `t-${g.id}` }), stand = el('small');
+    const knopf = el('button', { class: 'klapp', 'aria-controls': `t-${g.id}`, onclick: () => { klappen(g, !istOffen(g)); zeigen(); klappWort(); sichern(a); } },
+      el('span', { class: 'pfeil', 'aria-hidden': 'true' }), el('span', {}, g.titel, stand));
+    const e = el('li', { class: `teil ${g.art}` }, el('div', { class: 'teilkopf' }, el('h2', {}, knopf),
+      g.kopf && el('button', { class: 'mehr', 'aria-label': `${g.titel}: Notiz und Bearbeiten`, onclick: () => oeffnen(g.kopf) })),
+      g.kopf?.notiz && el('button', { class: 'notiz', onclick: () => oeffnen(g.kopf) }, g.kopf.notiz), inhalt);
+    g.zaehlen = () => {
+      const alle = g.schritte.filter(istAbsatz), n = alle.filter(s => s.erledigt).length;
+      stand.textContent = !alle.length || g.art !== 'teil' ? '' : n === alle.length ? 'Erledigt' : n ? `${n} von ${alle.length} erledigt` : '';
+      e.classList.toggle('ganz', !!alle.length && n === alle.length);
+    };
+    function zeigen() {
+      const offen = istOffen(g);
+      knopf.setAttribute('aria-expanded', String(offen));
+      inhalt.hidden = !offen;
+      if (offen && !inhalt.childElementCount) inhalt.append(...g.schritte.map(zeileFuer));
+    }
+    zeigen();
+    return e;
+  }
+  const klappWort = () => { klappAlle.textContent = teile.some(istOffen) ? 'Alle Teile einklappen' : 'Alle Teile ausklappen'; };
+
   const istAbsatz = s => a.absaetze && s.art === 'text' && /[\p{L}\d]/u.test(s.text);
   function absatzZaehlen() {
-    const alle = a.schritte.filter(istAbsatz);
+    const alle = (teile.length ? teile.filter(g => g.art === 'teil').flatMap(g => g.schritte) : a.schritte).filter(istAbsatz);
+    teile.forEach(g => g.zaehlen?.());
     absatzStand.textContent = `${alle.filter(s => s.erledigt).length} von ${alle.length} Absätzen erledigt`;
   }
   function absatzLeiste(s, zeile) {
@@ -405,7 +441,7 @@ async function stricken(id) {
   function zeichnen() {
     const jetzt = aktuell(), st = stand(a);
     oben.replaceChildren(strickband(st), el('span', { class: 'leise' }, `${st.fertig} von ${reihenWort(st.alle)}`));
-    liste.replaceChildren(...a.schritte.map(s => {
+    const zeileFuer = s => {
       const inhalt = [
         s.label && el('b', {}, s.label),
         s.text && el('span', { class: 'text' }, mitGroesse(s.text)),
@@ -420,8 +456,13 @@ async function stricken(id) {
         mehr,
         s.notiz && el('button', { class: 'notiz', onclick: () => oeffnen(s) }, s.notiz));
       return istAbsatz(s) ? absatzLeiste(s, zeile) : zeile;
-    }));
+    };
+    teile = a.absaetze ? gliedern(a.schritte) : [];
+    liste.classList.toggle('gegliedert', !!teile.length);
+    liste.replaceChildren(...(teile.length ? teile.map(g => teilZeigen(g, zeileFuer)) : a.schritte.map(zeileFuer)));
+    klappAlle.hidden = !teile.length;
     absatzZaehlen();
+    klappWort();
     leiste.hidden = !st.reihen;
     leiste.replaceChildren(
       el('button', { class: 'knopf', disabled: !verlauf.length, onclick: () => { a.schritte = verlauf.pop(); zeichnen(); sichern(a); hinschauen(true); } }, 'Rückgängig'),
@@ -441,6 +482,8 @@ async function stricken(id) {
     text.value = s.text;
     const art = el('select', { id: 'b-art' }, [['reihe', 'Reihe zum Abhaken'], ['text', 'Nur Text'], ['titel', 'Überschrift']].map(([v, t]) => el('option', { value: v, selected: v === s.art }, t)));
     art.value = s.art;
+    const bereich = a.absaetze && el('select', { id: 'b-bereich' }, [['', 'Automatisch'], ['vorab', 'Einleitung und Material'], ['tipps', 'Tipps'], ['teil', 'Hier beginnt ein eigener Teil']].map(([v, t]) => el('option', { value: v }, t)));
+    if (bereich) bereich.value = s.bereich || '';
     const soll = el('input', { id: 'b-soll', type: 'number', inputmode: 'numeric', min: 1, max: 999, value: s.soll });
     const letzte = el('input', { id: 'b-letzte', type: 'number', inputmode: 'numeric', min: 1, max: 400, value: vorschlag() });
     const mal = el('input', { id: 'b-mal', type: 'number', inputmode: 'numeric', min: 1, max: 100, value: s.label ? 1 : s.soll });
@@ -454,10 +497,11 @@ async function stricken(id) {
     function uebernehmen() {
       const teile = text.value.split('\n').map(t => t.trim()).filter(Boolean);
       const neueSoll = zahl(soll, 999), alsAbsatz = a.absaetze && art.value !== 'reihe';
-      const gleich = s.notiz === notiz.value.trim() && s.label === label.value.trim() && s.text === teile.join('\n') && s.art === art.value && s.soll === neueSoll;
+      const gleich = s.notiz === notiz.value.trim() && s.label === label.value.trim() && s.text === teile.join('\n') && s.art === art.value && s.soll === neueSoll && (!bereich || (s.bereich || '') === bereich.value);
       if (gleich) return;
       const war = fertig(s);
       Object.assign(s, { notiz: notiz.value.trim(), label: label.value.trim(), text: (alsAbsatz ? teile.join('\n') : teile[0]) || '', art: art.value });
+      if (bereich) { if (bereich.value) s.bereich = bereich.value; else delete s.bereich; }
       if (neueSoll !== s.soll) { s.soll = neueSoll; s.ist = war ? neueSoll : Math.min(s.ist, neueSoll); }
       // Jede weitere Zeile im Textfeld wird eine eigene Reihe.
       if (!alsAbsatz) a.schritte.splice(a.schritte.indexOf(s) + 1, 0, ...zuSchritten(teile.slice(1).map(t => ({ art: s.art, label: '', text: t, soll: 1 }))));
@@ -491,6 +535,7 @@ async function stricken(id) {
         feld('b-text', a.absaetze ? 'Text' : 'Text (neue Zeile = neue Reihe)', text),
         feld('b-label', 'Bezeichnung', label),
         feld('b-art', 'Art', art),
+        bereich && feld('b-bereich', 'Gehört zu', bereich),
         feld('b-soll', 'Wie oft stricken?', soll),
         el('div', { class: 'zeile' },
           i > 0 && el('button', { type: 'button', class: 'knopf', onclick: mitAenderung(() => {
@@ -572,6 +617,42 @@ async function zeigeSeite() {
   }
 }
 blatt.addEventListener('click', e => { if (e.target === blatt) blatt.close(); });
+/* ---------- Nach oben und zurück wischen ---------- */
+const nachOben = el('button', { class: 'nachoben', 'aria-label': 'Nach oben', hidden: true, onclick: () => scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) });
+document.body.append(nachOben);
+addEventListener('scroll', () => { nachOben.hidden = scrollY < innerHeight * 0.8; }, { passive: true });
+
+const wischPfeil = el('div', { class: 'wischpfeil', 'aria-hidden': 'true' });
+document.body.append(wischPfeil);
+let wisch = null;
+const wischEnde = () => { wisch = null; wischPfeil.style.transform = ''; wischPfeil.classList.remove('weit'); };
+addEventListener('touchstart', e => {
+  if (wisch) return wischEnde();
+  const t = e.touches[0], link = app.querySelector('.zurueck');
+  if (e.touches.length > 1 || t.clientX > 24 || !link || blatt.open || e.target.closest('canvas, input, .griff')) return;
+  // Sonst würde Safari zusätzlich selbst zurückblättern.
+  if (e.cancelable) e.preventDefault();
+  wisch = { x: t.clientX, y: t.clientY, link, ziel: e.target, dx: 0, quer: null };
+}, { passive: false });
+addEventListener('touchmove', e => {
+  if (!wisch) return;
+  const t = e.touches[0], dx = t.clientX - wisch.x, dy = t.clientY - wisch.y;
+  if (wisch.quer === null && Math.hypot(dx, dy) > 10) wisch.quer = dx > Math.abs(dy);
+  if (wisch.quer === false) { scrollBy(0, (wisch.letztY ?? wisch.y) - t.clientY); wisch.letztY = t.clientY; return; }
+  if (!wisch.quer) return;
+  if (e.cancelable) e.preventDefault();
+  wisch.dx = dx;
+  wischPfeil.style.transform = `translate(${Math.max(0, Math.min(dx, 110)) * 0.6}px, -50%)`;
+  wischPfeil.classList.toggle('weit', dx > 80);
+}, { passive: false });
+addEventListener('touchend', () => {
+  if (!wisch) return;
+  const { link, ziel, dx, quer } = wisch;
+  wischEnde();
+  if (quer && dx > 80) link.click(); else if (quer === null) ziel.click?.();
+});
+addEventListener('touchcancel', wischEnde);
+
 addEventListener('hashchange', zeigeSeite);
 zeigeSeite();
 navigator.serviceWorker?.register('sw.js').catch(() => {});

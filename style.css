@@ -207,3 +207,31 @@ input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; h
 input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 40px; border: 3px solid #202020; outline: 2px solid #fff; background: #fff; }
 #f-ton { background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
 .vorlage { display: grid; gap: .8rem; justify-items: start; padding: 1rem 0; border-block: 1px solid var(--linie); }
+
+/* Teile einer Anleitung zum Ein- und Ausklappen */
+.gegliedert { display: grid; gap: .7rem; }
+.lesen li.teil { display: block; padding: 0; border: 1px solid var(--linie); background: var(--grund); }
+.teilkopf { display: flex; align-items: stretch; background: var(--flaeche); }
+.lesen .teilkopf h2 { flex: 1; min-width: 0; padding: 0; }
+.klapp { display: flex; align-items: center; gap: .8rem; width: 100%; min-height: 60px; padding: .7rem 1rem; border: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.klapp > span:last-child { min-width: 0; }
+.klapp small { display: block; margin-top: .15rem; font: 400 .9rem/1.3 Mulish, system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: var(--akzent); }
+.klapp small:empty { display: none; }
+.pfeil { flex: none; width: 11px; height: 11px; margin: 0 4px 0 2px; border: solid var(--akzent); border-width: 0 3px 3px 0; transform: rotate(-45deg); }
+.klapp[aria-expanded="true"] .pfeil { transform: translateY(-3px) rotate(45deg); }
+.lesen .teilkopf .mehr { flex: none; width: 52px; align-self: center; }
+.teilinhalt { padding: .5rem 1rem 0; }
+.teilinhalt[hidden] { display: none; }
+.teilinhalt h2 { font-size: 1.25rem; }
+.teil.tipps .teilkopf { background: var(--braun); color: var(--aufwolle); }
+.teil.tipps .pfeil { border-color: var(--aufwolle); }
+.teil.tipps .klapp { min-height: 76px; font-size: 1.9rem; }
+.teil.ganz .klapp > span:last-child { color: var(--leise); }
+
+.nachoben { position: fixed; z-index: 2; right: max(1rem, env(safe-area-inset-right)); bottom: calc(1rem + env(safe-area-inset-bottom)); width: 52px; height: 52px; padding: 0; border: 1px solid var(--aufwolle); background: var(--braun); cursor: pointer; }
+.nachoben[hidden] { display: none; }
+.nachoben::before { content: ""; position: absolute; left: 18px; top: 21px; width: 11px; height: 11px; border: solid var(--aufwolle); border-width: 3px 0 0 3px; transform: rotate(45deg); }
+body:has(.leiste:not([hidden])) .nachoben { bottom: calc(6rem + env(safe-area-inset-bottom)); }
+.wischpfeil { position: fixed; z-index: 3; left: -56px; top: 50%; width: 52px; height: 52px; background: var(--flaeche); border: 1px solid var(--linie); transform: translate(0, -50%); pointer-events: none; }
+.wischpfeil::before { content: ""; position: absolute; left: 21px; top: 18px; width: 11px; height: 11px; border: solid var(--tinte); border-width: 0 0 3px 3px; transform: rotate(45deg); }
+.wischpfeil.weit { background: var(--braun); }

@@ -1,6 +1,6 @@
 // Bei jeder neuen Fassung der App die Nummer erhöhen.
-const CACHE = 'maschenwerk-13';
-const DATEIEN = ['index.html', 'style.css', 'erkennung.js', 'groesse.js', 'speicher.js', 'raster.js', 'strickschrift.js', 'pdf.js', 'muster.js', 'app.js', 'manifest.json', 'icon.png', 'fonts/bebas-neue.woff2', 'fonts/mulish.woff2'];
+const CACHE = 'maschenwerk-14';
+const DATEIEN = ['index.html', 'style.css', 'erkennung.js', 'groesse.js', 'speicher.js', 'raster.js', 'strickschrift.js', 'pdf.js', 'muster.js', 'gliederung.js', 'app.js', 'manifest.json', 'icon.png', 'fonts/bebas-neue.woff2', 'fonts/mulish.woff2'];
 // PDF.js ist groß und ändert sich selten, deshalb ein eigener Speicher.
 const PDF_CACHE = 'maschenwerk-pdfjs-6.5.438';
 const PDF_DATEIEN = ['pdf.min.js', 'pdf.worker.min.js', 'wasm/openjpeg.wasm', 'wasm/jbig2.wasm', 'wasm/qcms_bg.wasm', 'schriften/FoxitDingbats.pfb', 'schriften/FoxitFixed.pfb', 'schriften/FoxitFixedBold.pfb', 'schriften/FoxitFixedBoldItalic.pfb', 'schriften/FoxitFixedItalic.pfb', 'schriften/FoxitSerif.pfb', 'schriften/FoxitSerifBold.pfb', 'schriften/FoxitSerifBoldItalic.pfb', 'schriften/FoxitSerifItalic.pfb', 'schriften/FoxitSymbol.pfb', 'schriften/LiberationSans-Bold.ttf', 'schriften/LiberationSans-BoldItalic.ttf', 'schriften/LiberationSans-Italic.ttf', 'schriften/LiberationSans-Regular.ttf'].map(d => 'pdfjs/' + d);
