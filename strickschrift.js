@@ -116,6 +116,29 @@ async function strickschrift(aid, bid, einstellen) {
     ebene.querySelector('.dran')?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: ruhig ? 'auto' : 'smooth' });
   }
 
+  /* Zahlen an der nächsten Reihe: wie viele gleiche Maschen aufeinander folgen */
+  let leser = null, leserFuer = '';
+  function folgen(nr) {
+    const zeile = b.vonUnten ? b.reihen - nr : nr - 1;
+    if (b.entwurf) return folgenAusFeld(b.entwurf.feld, b.maschen, zeile);
+    const stand = [b.oben, b.unten, b.links, b.rechts, b.reihen, b.maschen].join();
+    if (stand !== leserFuer) {
+      leserFuer = stand;
+      try { leser = bild.naturalWidth ? folgenLeser(bild, b) : null; } catch { leser = null; }
+    }
+    return leser?.(zeile) || [];
+  }
+  // Der Streifen liegt auf der Seite der schon gestrickten Reihen, damit er nichts Wichtiges verdeckt.
+  function folgenStreifen(nr) {
+    const zahlen = folgen(nr), proMasche = bild.clientWidth * (b.rechts - b.links) / b.maschen;
+    if (!zahlen.length) return '';
+    const schrift = Math.min(15, Math.max(8, proMasche * 1.15));
+    const kante = lage(nr) + (b.vonUnten ? hoehe() : 0);
+    return el('div', { class: `folgen ${b.vonUnten ? 'unter' : 'ueber'}`, role: 'img', 'aria-label': `Reihe ${nr}, gleiche Maschen von links nach rechts: ${zahlen.join(', ')}`,
+      style: `top:${pz(kante)};left:${pz(b.links)};width:${pz(b.rechts - b.links)};font-size:${schrift}px` },
+      zahlen.map(n => el('span', { style: `flex:${n} 1 0` }, n * proMasche >= String(n).length * schrift * 0.55 ? n : '')));
+  }
+
   function zeichnen() {
     if (einstellen) return zeichneEinstellen();
     const dran = naechste();
@@ -123,10 +146,12 @@ async function strickschrift(aid, bid, einstellen) {
     flaeche.classList.toggle('gross', gross);
     oben.replaceChildren(strickband({ fertig: b.erledigt.length, alle: b.reihen }),
       el('span', { class: 'leise' }, `${b.erledigt.length} von ${reihenWort(b.reihen)}${b.runde > 1 ? `, ${b.runde}. Wiederholung` : ''}`));
-    ebene.replaceChildren(...b.erledigt.map(n => kasten('weg', n)), dran ? kasten('dran', dran) : '');
+    ebene.replaceChildren(...b.erledigt.map(n => kasten('weg', n)), dran ? kasten('dran', dran) : '', dran ? folgenStreifen(dran) : '');
+    flaeche.classList.toggle('mitfolgen', !!ebene.querySelector('.folgen'));
+    flaeche.classList.toggle('vonoben', !b.vonUnten);
     const nr = Object.keys(b.notizen).map(Number).sort((x, y) => x - y);
     unten.replaceChildren(
-      el('p', { class: 'leise' }, `Tippe auf eine Reihe, um sie durchzustreichen. Reihe 1 ist ${b.vonUnten ? 'unten' : 'oben'}.`),
+      el('p', { class: 'leise' }, `Tippe auf eine Reihe, um sie durchzustreichen. Reihe 1 ist ${b.vonUnten ? 'unten' : 'oben'}.${ebene.querySelector('.folgen') ? ' Die Zahlen an der umrandeten Reihe zeigen, wie viele gleiche Maschen nacheinander kommen.' : ''}`),
       nr.length ? el('ul', {}, nr.map(n => el('li', {}, el('button', { class: 'notiz', onclick: () => notieren(n) }, `Reihe ${n}: ${b.notizen[n]}`)))) : '',
       el('div', { class: 'zeile' },
         el('button', { class: 'knopf', onclick: () => { gross = !gross; zeichnen(); hinschauen(); } }, gross ? 'Ganze Breite zeigen' : 'Größer zeigen'),
@@ -154,7 +179,7 @@ async function strickschrift(aid, bid, einstellen) {
   /* Raster einstellen */
   function zeichneEinstellen() {
     h1.textContent = 'Raster einstellen';
-    flaeche.classList.remove('gross');
+    flaeche.classList.remove('gross', 'mitfolgen');
     oben.replaceChildren(el('p', { class: 'leise' }, b.erkannt
       ? 'Liegen die Linien auf den Reihen? Sonst zieh die beiden Balken an den oberen und unteren Rand und passe die Anzahl an.'
       : 'Die Reihen ließen sich nicht erkennen. Zieh die beiden Balken an den oberen und unteren Rand und trag die Anzahl ein.'));
